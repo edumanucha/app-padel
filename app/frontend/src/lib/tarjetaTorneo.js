@@ -32,31 +32,43 @@ export function dibujarTarjetaCampeon(ctx, datos, fuentes, formato = "feed") {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
+  // Cartel amarillo con el formato (ej. "AMERICANO") y al lado el detalle.
   ctx.textAlign = "left";
+  const etiqueta = (datos.etiqueta ?? "Torneo").toUpperCase();
+  ctx.font = `900 64px ${fuentes.titulo}`;
+  const ew = ctx.measureText(etiqueta).width + 44;
   ctx.fillStyle = "#f2c53d";
-  ctx.font = `800 32px ${fuentes.texto}`;
-  if ("letterSpacing" in ctx) ctx.letterSpacing = "8px";
-  ctx.fillText((datos.subtitulo ?? "Torneo").toUpperCase(), M, 130 + dy);
-  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  ctx.beginPath();
+  ctx.roundRect(M, 70 + dy, ew, 84, 10);
+  ctx.fill();
+  ctx.fillStyle = "#154139";
+  ctx.fillText(etiqueta, M + 22, 136 + dy);
+  if (datos.subtitulo) {
+    ctx.fillStyle = "#f2c53d";
+    ctx.font = `800 30px ${fuentes.texto}`;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "6px";
+    ctx.fillText(datos.subtitulo.toUpperCase(), M + ew + 26, 124 + dy);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  }
   ctx.fillStyle = "#8fb6ae";
   ajustar(ctx, datos.nombre, 700, 44, fuentes.texto, W - 2 * M);
-  ctx.fillText(datos.nombre, M, 190 + dy);
+  ctx.fillText(datos.nombre, M, 222 + dy);
 
   ctx.fillStyle = "#f2c53d";
-  ajustar(ctx, "CAMPEONES", 900, 210, fuentes.titulo, W - 2 * M, 100);
-  ctx.fillText("CAMPEONES", M - 6, 390 + dy);
+  ajustar(ctx, "CAMPEONES", 900, 200, fuentes.titulo, W - 2 * M, 100);
+  ctx.fillText("CAMPEONES", M - 6, 430 + dy);
   ctx.fillStyle = "#ffffff";
   ajustar(ctx, datos.campeon, 800, 80, fuentes.texto, W - 2 * M, 36);
-  ctx.fillText(datos.campeon, M, 490 + dy);
+  ctx.fillText(datos.campeon, M, 525 + dy);
 
   // Tabla final: líneas, sin tarjetas (guía de estilo).
   const cols = [
-    ["PJ", W - M - 330],
-    ["SETS", W - M - 230],
-    ["GAMES", W - M - 100],
+    ["PJ", W - M - 400],
+    ["SETS", W - M - 300],
+    ["GAMES", W - M - 120],
     ["DIF", W - M],
   ];
-  let y = 600 + dy;
+  let y = 625 + dy;
   ctx.font = `700 28px ${fuentes.texto}`;
   ctx.fillStyle = "#8fb6ae";
   ctx.textAlign = "right";
@@ -73,16 +85,18 @@ export function dibujarTarjetaCampeon(ctx, datos, fuentes, formato = "feed") {
     ctx.moveTo(M, y);
     ctx.lineTo(W - M, y);
     ctx.stroke();
-    const base = y + alto / 2 + 16;
+    // Con muchas parejas las filas son más bajas: la letra se achica con ellas.
+    const letra = Math.round(Math.min(42, alto * 0.55));
+    const base = y + alto / 2 + letra * 0.36;
     const primero = i === 0;
     ctx.fillStyle = primero ? "#f2c53d" : "#eaf4f0";
-    ctx.font = `700 44px ${fuentes.numeros}`;
+    ctx.font = `700 ${letra + 2}px ${fuentes.numeros}`;
     ctx.textAlign = "left";
     ctx.fillText(String(i + 1), M, base);
-    ajustar(ctx, f.nombre, primero ? 800 : 600, 42, fuentes.texto, cols[0][1] - M - 140, 24);
-    ctx.fillText(f.nombre, M + 70, base);
+    ajustar(ctx, f.nombre, primero ? 800 : 600, letra, fuentes.texto, cols[0][1] - M - 120, 22);
+    ctx.fillText(f.nombre, M + 60, base);
     ctx.textAlign = "right";
-    ctx.font = `700 42px ${fuentes.numeros}`;
+    ctx.font = `700 ${letra}px ${fuentes.numeros}`;
     const dif = f.gf - f.gc;
     const valores = [f.pj, f.pg, `${f.gf}-${f.gc}`, dif > 0 ? `+${dif}` : String(dif)];
     valores.forEach((v, k) => ctx.fillText(String(v), cols[k][1], base));
