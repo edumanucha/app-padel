@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import ElegirTarjeta from "@/components/ElegirTarjeta";
 import { ANCHO_TARJETA, ALTO_TARJETA, tarjetasDisponibles, fuentesDeLaApp, compartirCanvas } from "@/lib/tarjetaResultado";
 
 // Prueba (2026-12-18): al terminar el partido, elegir entre 5 tarjetas cuál
@@ -98,6 +99,7 @@ export default function PruebaTarjetasForm() {
   const [fuentes, setFuentes] = useState(null);
   const [elegida, setElegida] = useState("pelota");
   const [estado, setEstado] = useState("");
+  const [abierto, setAbierto] = useState(false);
   const grandeRef = useRef(null);
 
   const datos = useMemo(() => (conStats ? ejemplo.datos : { ...ejemplo.datos, stats: null }), [ejemplo, conStats]);
@@ -162,6 +164,10 @@ export default function PruebaTarjetasForm() {
         Compartir esta tarjeta
       </button>
       {estado && <p className="text-xs text-muted">{estado}</p>}
+      <button type="button" onClick={() => setAbierto(true)} className="text-sm font-semibold px-3 py-2 rounded-[6px] border border-ink/15 cursor-pointer self-start">
+        Ver como en el partido
+      </button>
+      {abierto && <ElegirTarjeta datos={{ ...datos, fecha: new Date() }} onCerrar={() => setAbierto(false)} />}
       {!conStats && <p className="text-xs text-muted">Sin estadísticas (partido cargado a mano) no aparece la tarjeta de Estadísticas.</p>}
     </div>
   );

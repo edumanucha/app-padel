@@ -12,7 +12,7 @@ import HojaAbajo, { PestanasHoja } from "@/components/HojaAbajo";
 import { IconoGirarTelefono, IconoReloj, IconoDedo, IconoMicrofono, IconoMano, IconoCamara, IconoPelota, IconoEngranaje, IconoParlante, IconoMedalla, IconoDiana, IconoBandera, IconoCompartir } from "@/components/Icons";
 import { sumarPunto, setsGanados, formatearPuntos } from "@/lib/marcadorEngine";
 import styles from "@/components/Marcador.module.css";
-import { compartirTarjetaResultado } from "@/lib/tarjetaResultado";
+import ElegirTarjeta from "@/components/ElegirTarjeta";
 import { entradaDePunto, estadisticasDeLog } from "@/lib/estadisticasEnVivo";
 import {
   usuarioActual,
@@ -409,7 +409,8 @@ export default function MarcadorForm({ partidoId }) {
   const [mostrarOpciones, setMostrarOpciones] = useState(false);
   const [pestanaOpciones, setPestanaOpciones] = useState("puntos");
   const [mostrarApelar, setMostrarApelar] = useState(false);
-  const [compartiendo, setCompartiendo] = useState(false);
+  // Datos de la tarjeta mientras está abierto el selector de tarjetas (D-xx 2026-12-18).
+  const [datosTarjeta, setDatosTarjeta] = useState(null);
   const [motivoApelacion, setMotivoApelacion] = useState("");
   const [enviandoApelacion, setEnviandoApelacion] = useState(false);
   const [apelacionEnviada, setApelacionEnviada] = useState(false);
@@ -2242,34 +2243,34 @@ export default function MarcadorForm({ partidoId }) {
     router.replace("/");
   }
 
-  // Tarjeta del resultado para compartir (2026-09-30, diseño "Tabla de TV"
-  // elegido por el usuario en /pruebas-tarjeta). La duración sale de
-  // created_at -> updated_at: el último update de la fila es el que cierra
-  // el partido, así que no sigue contando si se comparte horas después.
-  async function handleCompartirResultado() {
+  // Tarjeta del resultado para compartir (2026-09-30; desde 2026-12-18 se
+  // elige entre 5 en ElegirTarjeta, antes salía una al azar). La duración
+  // sale de created_at -> updated_at: el último update de la fila es el que
+  // cierra el partido, así que no sigue contando si se comparte horas después.
+  function handleCompartirResultado() {
     const actual = resultadoRef.current;
-    if (!actual?.finalizado || compartiendo) return;
-    setCompartiendo(true);
+    if (!actual?.finalizado) return;
+    const inicio = new Date(actual.created_at).getTime();
+    const fin = actual.updated_at ? new Date(actual.updated_at).getTime() : Date.now();
+    const duracion = Math.max(0, fin - inicio);
+    let stats = null;
     try {
-      const inicio = new Date(actual.created_at).getTime();
-      const fin = actual.updated_at ? new Date(actual.updated_at).getTime() : Date.now();
-      const estado = await compartirTarjetaResultado({
-        parejaA: nombreEquipo("A"),
-        parejaB: nombreEquipo("B"),
-        setsA: actual.estado.setsA,
-        setsB: actual.estado.setsB,
-        ganador: actual.ganador,
-        miEquipo: miEquipoRef.current,
-        minutos: Math.max(0, Math.floor((fin - inicio) / 60000)),
-        fecha: new Date(fin),
-        cancha: canchaRef.current || null,
-      });
-      if (estado === "descargado") setError("Este navegador no deja compartir directo: se descargó la imagen.");
+      if (actual.estado?.log?.length) stats = estadisticasDeLog(actual.estado.log, duracion);
     } catch {
-      setError("No se pudo armar la tarjeta del resultado. Probá de nuevo.");
-    } finally {
-      setCompartiendo(false);
+      stats = null;
     }
+    setDatosTarjeta({
+      parejaA: nombreEquipo("A"),
+      parejaB: nombreEquipo("B"),
+      setsA: actual.estado.setsA,
+      setsB: actual.estado.setsB,
+      ganador: actual.ganador,
+      miEquipo: miEquipoRef.current,
+      minutos: Math.floor(duracion / 60000),
+      fecha: new Date(fin),
+      cancha: canchaRef.current || null,
+      stats,
+    });
   }
 
   // US-2.9: apelar el resultado guardado -- sin plazo límite (decisión del
@@ -2991,10 +2992,10 @@ export default function MarcadorForm({ partidoId }) {
             <button
               className={`${styles.ctrlBtn} ${styles.ctrlBtnCompartir}`}
               onClick={handleCompartirResultado}
-              disabled={compartiendo}
             >
-              {compartiendo ? "Armando..." : <><IconoCompartir className="ico" aria-hidden /> Compartir resultado</>}
+              <IconoCompartir className="ico" aria-hidden /> Compartir resultado
             </button>
+            {datosTarjeta && <ElegirTarjeta datos={datosTarjeta} onCerrar={() => setDatosTarjeta(null)} />}
             <button className={styles.ctrlBtn} onClick={() => router.push(`/partido/${partidoId}/estadisticas`)}>
               Ver estadísticas
             </button>
