@@ -2,14 +2,18 @@
 // lib/torneos.js. Con la respuesta de `torneo_completo` arma el "modelo" con la
 // forma que esperan las funciones de cruces y tablas, y calcula la ronda que
 // sigue, la tabla y el podio.
-import { armarRonda, tabla, armarLiga, tablaLiga, armarEliminacion, siguienteEliminacion, ganadoresEliminacion } from "@/lib/torneos";
+import { armarRonda, tabla, armarLiga, tablaLiga, tablaLigaSets, armarEliminacion, siguienteEliminacion, ganadoresEliminacion } from "@/lib/torneos";
 
-export const FORMATOS = { americano: "Americano", mexicano: "Mexicano", liga: "Liga", eliminacion: "Eliminación directa" };
+export const FORMATOS = { americano: "Americano", mexicano: "Mexicano", liga: "Liga", eliminacion: "Eliminación directa", americano_sets: "Americano a 1 set" };
+
+// Americano a 1 set (104_americano_a_un_set.sql): parejas fijas, los partidos
+// se van agregando ya jugados y la tabla cuenta sets ganados.
+export const esDeSets = (m) => m.formato === "americano_sets";
 
 export function construir(data) {
   const t = data.torneo;
   const jugadores = data.participantes.map((p) => ({ id: p.id, nombre: p.nombre, jugadorId: p.jugador_id ?? null, pareja: p.pareja }));
-  const armable = t.formato === "liga" || t.formato === "eliminacion";
+  const armable = t.formato === "liga" || t.formato === "eliminacion" || t.formato === "americano_sets";
 
   const equipos = [];
   if (armable) {
@@ -47,7 +51,7 @@ export function nombrePar(m, ids) {
 }
 
 export function totalRondas(m) {
-  if (m.formato === "eliminacion") return null;
+  if (m.formato === "eliminacion" || esDeSets(m)) return null;
   if (m.formato === "liga") return armarLiga(m.equipos, m.torneo.canchas).length;
   return m.torneo.total_rondas;
 }
@@ -82,6 +86,7 @@ export function paraGuardar(ronda) {
 // Tabla (americano, mexicano y liga). En eliminación no hay tabla.
 export function tablaDe(m) {
   if (m.formato === "eliminacion") return [];
+  if (esDeSets(m)) return tablaLigaSets(m.equipos, m.rondas);
   if (m.formato === "liga") return tablaLiga(m.equipos, m.rondas, { pv: m.torneo.puntos_victoria, pe: m.torneo.puntos_empate });
   return tabla(m.jugadores, m.rondas);
 }
@@ -98,7 +103,7 @@ export function podioDe(m) {
     return [campeon, sub].map((id) => ({ id, nombre: nombrePar(m, [id]), pf: puntosDe(id) }));
   }
   const filas = tablaDe(m);
-  return filas.slice(0, 3).map((f) => ({ id: f.id, nombre: f.nombre, pf: m.formato === "liga" ? f.pts : f.pf }));
+  return filas.slice(0, 3).map((f) => ({ id: f.id, nombre: f.nombre, pf: m.formato === "liga" ? f.pts : esDeSets(m) ? f.pg : f.pf }));
 }
 
 export function mensajeError(error) {
@@ -106,6 +111,11 @@ export function mensajeError(error) {
   if (msg.includes("limite_torneos")) return "Ya tenés 20 torneos en juego, que es el máximo. Terminá o eliminá alguno.";
   if (msg.includes("solo_organizador")) return "Solo quien organiza el torneo puede hacer esto.";
   if (msg.includes("resultado_invalido")) return "El resultado no es válido: los puntos de las dos parejas tienen que sumar los del partido.";
+  if (msg.includes("set_invalido")) return "Un set termina 6-0 a 6-4, 7-5 o 7-6.";
+  if (msg.includes("parejas_invalidas")) return "Elegí dos parejas distintas.";
+  if (msg.includes("demasiados_partidos")) return "Llegaste al máximo de partidos de un torneo.";
+  if (msg.includes("cantidad_invalida")) return "La cantidad de jugadores no es válida para este formato.";
+  if (msg.includes("formato_invalido") || msg.includes("function public.agregar_partido_torneo")) return "Falta actualizar la base para este formato (SQL 104).";
   if (msg.includes("nombre_invalido")) return "El nombre del torneo tiene que tener entre 2 y 60 letras.";
   return "No se pudo completar. Probá de nuevo.";
 }
