@@ -193,6 +193,37 @@ export function tablaLiga(equipos, rondas, { pv = 3, pe = 1 } = {}) {
     .sort((a, b) => b.pts - a.pts || b.dif - a.dif || b.pf - a.pf || a.nombre.localeCompare(b.nombre));
 }
 
+// Partidos a 1 set (2026-12-18, pedido del usuario: "que pongas cómo salió el
+// set y nada más, y después que se cuenten sets"). ptsA/ptsB son los games.
+// Un set termina 6-0..6-4, 7-5 o 7-6.
+export function setValido(a, b) {
+  if (!Number.isInteger(a) || !Number.isInteger(b)) return false;
+  const may = Math.max(a, b);
+  const men = Math.min(a, b);
+  return (may === 6 && men <= 4) || (may === 7 && (men === 5 || men === 6));
+}
+
+// Tabla por sets: ordena por sets ganados, después diferencia de games y
+// después games a favor.
+export function tablaLigaSets(equipos, rondas) {
+  const f = Object.fromEntries(equipos.map((e) => [e.id, { id: e.id, nombre: e.nombre, pj: 0, pg: 0, pp: 0, gf: 0, gc: 0 }]));
+  for (const r of rondas) {
+    for (const p of r.partidos) {
+      if (p.ptsA == null || p.ptsB == null) continue;
+      const A = f[p.a[0]];
+      const B = f[p.b[0]];
+      A.pj += 1; B.pj += 1;
+      A.gf += p.ptsA; A.gc += p.ptsB;
+      B.gf += p.ptsB; B.gc += p.ptsA;
+      if (p.ptsA > p.ptsB) { A.pg += 1; B.pp += 1; }
+      else if (p.ptsA < p.ptsB) { B.pg += 1; A.pp += 1; }
+    }
+  }
+  return Object.values(f)
+    .map((x) => ({ ...x, dif: x.gf - x.gc }))
+    .sort((a, b) => b.pg - a.pg || b.dif - a.dif || b.gf - a.gf || a.nombre.localeCompare(b.nombre));
+}
+
 // Orden de cruces de una llave: [1, 8, 4, 5, 2, 7, 3, 6] para 8 lugares.
 function ordenSeeds(tam) {
   let s = [1];

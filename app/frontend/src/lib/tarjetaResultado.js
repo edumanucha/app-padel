@@ -310,6 +310,196 @@ export function dibujarTarjetaCancha(ctx, datos, fuentes) {
   dibujarNombre(ctx, W / 2 - an / 2, H - 50, 80, "#eaf4f0", fuentes.titulo);
 }
 
+// ---------- Más tarjetas para elegir (2026-12-18, pedido del usuario: "4 o 5
+// opciones y que puedas elegir cuál, o una de estadísticas") ----------
+
+// F · Estadísticas: el resultado arriba y la comparación de las dos parejas.
+// datos.stats = columnas de estadisticas_partido (lib/estadisticasEnVivo.js).
+export function dibujarTarjetaEstadisticas(ctx, datos, fuentes) {
+  const W = ANCHO_TARJETA, H = ALTO_TARJETA, M = 90;
+  const { parejaA, parejaB, setsA, setsB, minutos, stats } = datos;
+  const { titulo, gane } = encabezado(datos);
+  const yo = (datos.miEquipo ?? "A").toLowerCase();
+  const el = yo === "a" ? "b" : "a";
+  const mia = yo === "a" ? parejaA : parejaB;
+  const rival = yo === "a" ? parejaB : parejaA;
+  const misSets = yo === "a" ? setsA : setsB;
+  const susSets = yo === "a" ? setsB : setsA;
+
+  ctx.textBaseline = "alphabetic";
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#1b4d43");
+  g.addColorStop(1, "#0d2a24");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#8fb6ae";
+  const arriba = `${fechaLarga(datos.fecha)}${datos.cancha ? ` · ${datos.cancha}` : ""}`;
+  ajustar(ctx, arriba, 700, 38, fuentes.texto, W - 2 * M);
+  ctx.fillText(arriba, M, 130);
+
+  ctx.fillStyle = gane ? "#f2c53d" : "#eaf4f0";
+  const tt = titulo.toUpperCase();
+  ajustar(ctx, tt, 900, 170, fuentes.titulo, 560, 80);
+  ctx.fillText(tt, M - 4, 300);
+  ctx.fillStyle = "#eaf4f0";
+  const sets = misSets.map((x, i) => `${x}-${susSets[i]}`).join("  ");
+  ctx.textAlign = "right";
+  ajustar(ctx, sets, 700, 84, fuentes.numeros, W - 2 * M - 600, 40);
+  ctx.fillText(sets, W - M, 290);
+
+  // Nombres: la propia en amarillo a la izquierda, la rival a la derecha.
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f2c53d";
+  ajustar(ctx, mia, 700, 42, fuentes.texto, (W - 2 * M) / 2 - 20);
+  ctx.fillText(mia, M, 420);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#8fb6ae";
+  ajustar(ctx, rival, 700, 42, fuentes.texto, (W - 2 * M) / 2 - 20);
+  ctx.fillText(rival, W - M, 420);
+
+  const s = stats ?? {};
+  const filas = [
+    ["Puntos ganados", s[`puntos_totales_${yo}`], s[`puntos_totales_${el}`], null, null],
+    ["Quiebres", s[`quiebres_conv_${yo}`], s[`quiebres_conv_${el}`], s[`quiebres_op_${yo}`], s[`quiebres_op_${el}`]],
+    ["Puntos de juego", s[`puntos_juego_conv_${yo}`], s[`puntos_juego_conv_${el}`], s[`puntos_juego_op_${yo}`], s[`puntos_juego_op_${el}`]],
+    ["Mejor racha", s[`racha_max_${yo}`], s[`racha_max_${el}`], null, null],
+  ];
+  let y = 500;
+  for (const [nombre, a, b, opA, opB] of filas) {
+    const va = a ?? 0;
+    const vb = b ?? 0;
+    ctx.strokeStyle = "#2b5d52";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(M, y);
+    ctx.lineTo(W - M, y);
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#8fb6ae";
+    ctx.font = `700 34px ${fuentes.texto}`;
+    ctx.fillText(nombre.toUpperCase(), W / 2, y + 62);
+    ctx.font = `700 76px ${fuentes.numeros}`;
+    ctx.textAlign = "left";
+    ctx.fillStyle = va >= vb ? "#f2c53d" : "#eaf4f0";
+    ctx.fillText(opA != null ? `${va}/${opA}` : String(va), M, y + 80);
+    ctx.textAlign = "right";
+    ctx.fillStyle = vb > va ? "#eaf4f0" : "#8fb6ae";
+    ctx.fillText(opB != null ? `${vb}/${opB}` : String(vb), W - M, y + 80);
+    // Barra: cuánto de la suma hizo cada pareja.
+    const total = va + vb || 1;
+    const by = y + 108;
+    const ancho = W - 2 * M;
+    ctx.fillStyle = "#2b5d52";
+    ctx.beginPath();
+    ctx.roundRect(M, by, ancho, 14, 7);
+    ctx.fill();
+    ctx.fillStyle = "#f2c53d";
+    ctx.beginPath();
+    ctx.roundRect(M, by, Math.max(14, (ancho * va) / total), 14, 7);
+    ctx.fill();
+    y += 160;
+  }
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#eaf4f0";
+  const pie = `${duracionTexto(minutos)}${s.games_en_deuce ? `  ·  ${s.games_en_deuce} games con deuce` : ""}`;
+  ajustar(ctx, pie, 700, 42, fuentes.texto, 560);
+  ctx.fillText(pie, M, H - 92);
+  const an = anchoNombre(ctx, 80, fuentes.titulo);
+  dibujarNombre(ctx, W - M - an, H - 80, 80, "#eaf4f0", fuentes.titulo);
+}
+
+// G · Marcador de estadio: tablero oscuro con un cartelito por game de cada set.
+export function dibujarTarjetaMarcador(ctx, datos, fuentes) {
+  const W = ANCHO_TARJETA, H = ALTO_TARJETA;
+  const { parejaA, parejaB, setsA, setsB, ganador, minutos } = datos;
+  const { a, b } = resumenSets(setsA, setsB);
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#0b1f1b";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f2c53d";
+  ctx.font = `800 40px ${fuentes.texto}`;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "14px";
+  ctx.fillText("FINAL", W / 2 + 7, 170);
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  ctx.fillStyle = "#8fb6ae";
+  const arriba = `${fechaLarga(datos.fecha)}${datos.cancha ? ` · ${datos.cancha}` : ""}`;
+  ajustar(ctx, arriba, 600, 38, fuentes.texto, W - 160);
+  ctx.fillText(arriba, W / 2, 235);
+
+  // Tablero.
+  const px = 60, py = 320, pw = W - 120, ph = 520;
+  ctx.fillStyle = "#0f2e29";
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 36);
+  ctx.fill();
+  ctx.strokeStyle = "#2b5d52";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  const n = setsA.length;
+  const caja = 124, alto = 160, paso = 140;
+  const x0 = px + pw - 40 - n * paso + (paso - caja);
+  ctx.fillStyle = "#8fb6ae";
+  ctx.font = `700 28px ${fuentes.texto}`;
+  for (let i = 0; i < n; i++) ctx.fillText(`SET ${i + 1}`, x0 + i * paso + caja / 2, py + 70);
+
+  const maxNombre = x0 - px - 40 - 70;
+  [
+    ["A", parejaA, setsA, setsB, py + 110],
+    ["B", parejaB, setsB, setsA, py + 110 + alto + 50],
+  ].forEach(([equipo, nombre, mios, suyos, top]) => {
+    const gano = equipo === ganador;
+    if (gano) pelota(ctx, px + 60, top + alto / 2, 22);
+    ctx.textAlign = "left";
+    ctx.fillStyle = gano ? "#ffffff" : "#c4dad3";
+    ajustar(ctx, nombre, gano ? 800 : 600, 54, fuentes.texto, maxNombre, 26);
+    ctx.fillText(nombre, px + 100, top + alto / 2 + 18);
+    mios.forEach((gm, i) => {
+      const x = x0 + i * paso;
+      ctx.fillStyle = "#061411";
+      ctx.beginPath();
+      ctx.roundRect(x, top, caja, alto, 14);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = gm > suyos[i] ? "#f2c53d" : "#5f7d70";
+      ctx.font = `700 118px ${fuentes.numeros}`;
+      ctx.fillText(String(gm), x + caja / 2, top + alto / 2 + 42);
+      // La rayita del medio de los carteles que se dan vuelta.
+      ctx.fillStyle = "#061411";
+      ctx.fillRect(x, top + alto / 2 - 2, caja, 4);
+    });
+  });
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#eaf4f0";
+  ctx.font = `900 130px ${fuentes.titulo}`;
+  ctx.fillText(`SETS ${a}-${b}`, W / 2, 1020);
+  ctx.fillStyle = "#8fb6ae";
+  ctx.font = `600 42px ${fuentes.texto}`;
+  ctx.fillText(duracionTexto(minutos), W / 2, 1090);
+
+  const an = anchoNombre(ctx, 84, fuentes.titulo);
+  dibujarNombre(ctx, W / 2 - an / 2, H - 70, 84, "#eaf4f0", fuentes.titulo);
+}
+
+// Las tarjetas que se pueden elegir al terminar, en el orden del selector.
+// La de estadísticas solo si el partido tiene estadísticas.
+export function tarjetasDisponibles(datos) {
+  const lista = [
+    { id: "pelota", nombre: "Pelota", dibujar: dibujarTarjetaPelota },
+    { id: "cancha", nombre: "Cancha", dibujar: dibujarTarjetaCancha },
+    { id: "marcador", nombre: "Marcador", dibujar: dibujarTarjetaMarcador },
+    { id: "tv", nombre: "Tabla", dibujar: (ctx, d, f) => dibujarTarjetaTV(ctx, d, f.texto) },
+  ];
+  if (datos?.stats?.puntos_totales_a != null) lista.push({ id: "estadisticas", nombre: "Estadísticas", dibujar: dibujarTarjetaEstadisticas });
+  return lista;
+}
+
 // Letra de la app (Archivo, cargada con next/font) para usarla en el canvas.
 export async function fuenteDeLaApp() {
   await document.fonts.ready;
