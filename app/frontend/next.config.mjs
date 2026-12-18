@@ -9,8 +9,20 @@ const ipsLocales = Object.values(networkInterfaces())
   .filter((i) => i && i.family === "IPv4" && !i.internal)
   .map((i) => i.address);
 
+// Versión visible en Configuración (2026-12-18, el usuario preguntó cómo saber
+// si tiene la última): día y hora de la publicación (hora de Argentina).
+const versionPublicada = new Date().toLocaleString("es-AR", {
+  timeZone: "America/Argentina/Buenos_Aires",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { NEXT_PUBLIC_VERSION: versionPublicada },
   allowedDevOrigins: ipsLocales,
   // La app no usa next/image, así que el optimizador de imágenes (sharp) no
   // hace falta dentro de las funciones: sacarlo achica cada versión publicada

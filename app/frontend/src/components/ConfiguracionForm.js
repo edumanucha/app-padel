@@ -127,7 +127,7 @@ export default function ConfiguracionForm() {
         <span className={etiqueta}>{t("config.acercaDe")}</span>
         <div className={`${fila} border-t-2 border-t-ink`}>
           <span className="text-sm font-semibold">{t("config.version")}</span>
-          <span className="font-titulo font-extrabold text-lg leading-none text-muted">0.1.0</span>
+          <span className="font-titulo font-extrabold text-lg leading-none text-muted">{process.env.NEXT_PUBLIC_VERSION ?? "0.1.0"}</span>
         </div>
         <button
           onClick={() => router.push("/quienes-somos")}
